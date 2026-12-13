@@ -75,7 +75,9 @@ class WifiViewModel(application: Application) : AndroidViewModel(application) {
         foreground = resumed
         readiness = SystemReadiness.read(getApplication())
         if (pending is PendingAction.LiveScan &&
-            resolvingScanRequirement !in readiness.missingForScan()
+            resolvingScanRequirement !in readiness.missingForScan(
+                mutableState.value.useRandomBeijingLocation
+            )
         ) {
             resolvingScanRequirement = null
         }
@@ -223,10 +225,14 @@ class WifiViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun requirementsFor(action: PendingAction): List<Requirement> = when (action) {
-        is PendingAction.LiveScan -> readiness.missingForScan()
+        is PendingAction.LiveScan -> readiness.missingForScan(
+            mutableState.value.useRandomBeijingLocation
+        )
         is PendingAction.LiveRefresh, is PendingAction.SnapshotQuery,
         is PendingAction.FetchPasswords -> readiness.missingForInternet()
-        is PendingAction.Connect -> readiness.missingForConnection()
+        is PendingAction.Connect -> readiness.missingForConnection(
+            mutableState.value.useRandomBeijingLocation
+        )
     }
 
     private fun renderBlocked(action: PendingAction, missing: List<Requirement>) {
@@ -261,9 +267,18 @@ class WifiViewModel(application: Application) : AndroidViewModel(application) {
             it.copy(connection = ConnectionState.Idle,
                 nearby = NearbyState.Scanning(action.previous))
         }
-        val networksTask = async { scanner.scan() }
-        val locationTask = async { scanner.currentLocation() }
+        // 随机坐标模式下查询时会整体替换定位，直接用占位坐标，避免定位失败阻塞扫描
+        val randomize = mutableState.value.useRandomBeijingLocation
+        val networksTask = async { scanner.scan(randomLocation = randomize) }
+        val locationTask = async {
+            if (randomize) dev.wifilite.GeoPoint(0.0, 0.0, 0.0) else scanner.currentLocation()
+        }
         val networks = networksTask.await()
+        mutableState.update { current ->
+            if (current.nearby is NearbyState.Scanning) {
+                current.copy(nearby = NearbyState.Locating(networks.size, action.previous))
+            } else current
+        }
         val location = locationTask.await()
         val capturedAt = System.currentTimeMillis()
         val environment = WifiEnvironment(location, capturedAt, networks)

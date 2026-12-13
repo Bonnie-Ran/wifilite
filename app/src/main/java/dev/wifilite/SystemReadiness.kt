@@ -19,10 +19,13 @@ data class SystemReadiness(
     val wifiEnabled: Boolean = false,
     val internetAvailable: Boolean = false
 ) {
-    fun missingForScan(): List<Requirement> = buildList {
-        if (!preciseLocation) add(Requirement.PRECISE_LOCATION)
+    fun missingForScan(randomLocation: Boolean = false): List<Requirement> = buildList {
+        // 随机坐标模式不消费真实定位，不强制定位权限/开关；系统硬性限制改为扫描后提示
+        if (!randomLocation) {
+            if (!preciseLocation) add(Requirement.PRECISE_LOCATION)
+            if (!locationEnabled) add(Requirement.LOCATION_SERVICE)
+        }
         if (!nearbyDevices) add(Requirement.NEARBY_DEVICES)
-        if (!locationEnabled) add(Requirement.LOCATION_SERVICE)
         if (!wifiEnabled) add(Requirement.WIFI)
         if (!internetAvailable) add(Requirement.INTERNET)
     }
@@ -30,10 +33,12 @@ data class SystemReadiness(
     fun missingForInternet(): List<Requirement> =
         if (internetAvailable) emptyList() else listOf(Requirement.INTERNET)
 
-    fun missingForConnection(): List<Requirement> = buildList {
-        if (!preciseLocation) add(Requirement.PRECISE_LOCATION)
+    fun missingForConnection(randomLocation: Boolean = false): List<Requirement> = buildList {
+        if (!randomLocation) {
+            if (!preciseLocation) add(Requirement.PRECISE_LOCATION)
+            if (!locationEnabled) add(Requirement.LOCATION_SERVICE)
+        }
         if (!nearbyDevices) add(Requirement.NEARBY_DEVICES)
-        if (!locationEnabled) add(Requirement.LOCATION_SERVICE)
         if (!wifiEnabled) add(Requirement.WIFI)
     }
 

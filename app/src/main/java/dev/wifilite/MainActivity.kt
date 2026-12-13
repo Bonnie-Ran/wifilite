@@ -110,7 +110,9 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        window.isNavigationBarContrastEnforced = false //小米设备导航栏修复
+        if (Build.VERSION.SDK_INT >= 29) {
+            window.isNavigationBarContrastEnforced = false //小米设备导航栏修复
+        }
         setContent {
             WifiTheme {
                 val state by model.state.collectAsStateWithLifecycle()
@@ -172,10 +174,14 @@ class MainActivity : ComponentActivity() {
             Requirement.LOCATION_SERVICE -> openSettings(
                 Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)
             )
-            Requirement.WIFI -> openSettings(Intent(Settings.Panel.ACTION_WIFI))
-            Requirement.INTERNET -> openSettings(
-                Intent(Settings.Panel.ACTION_INTERNET_CONNECTIVITY)
-            )
+            Requirement.WIFI -> openSettings(Intent(
+                if (Build.VERSION.SDK_INT >= 29) Settings.Panel.ACTION_WIFI
+                else Settings.ACTION_WIFI_SETTINGS
+            ))
+            Requirement.INTERNET -> openSettings(Intent(
+                if (Build.VERSION.SDK_INT >= 29) Settings.Panel.ACTION_INTERNET_CONNECTIVITY
+                else Settings.ACTION_WIRELESS_SETTINGS
+            ))
         }
     }
 
